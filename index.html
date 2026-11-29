@@ -1074,6 +1074,14 @@ header{display:grid;grid-template-columns:88px 1fr 88px;gap:0;padding:6px 10px 8
 @keyframes lseq{0%,100%{height:8px}50%{height:30px}}
 #listen .lssec{margin-top:2px;font-size:12px}
 
+#listen .opt{flex-wrap:wrap;justify-content:center}
+#listen .disc{position:relative}
+#listen .disc i{z-index:1}
+#listen .disc.img{background-size:cover;background-position:center;background-repeat:no-repeat;animation-name:lsspin}
+#listen .disc.img::before{content:"";position:absolute;inset:0;border-radius:50%;background:repeating-radial-gradient(circle,rgba(0,0,0,.12) 0 1px,transparent 1px 6px)}
+#listen .disc.img i{width:22px;height:22px;background:var(--bg);box-shadow:0 0 0 3px rgba(0,0,0,.22)}
+#listen .disc.img i::after{inset:8px;background:var(--ink)}
+
 
 /* 抉择编辑问卷：居中毛玻璃弹窗，基于写信大改版保留原功能 */
 #dce{
@@ -1288,7 +1296,7 @@ header{display:grid;grid-template-columns:88px 1fr 88px;gap:0;padding:6px 10px 8
 (()=>{
 const $=id=>document.getElementById(id);
 const DEF_CFG={likeProb:25,minDelay:30,maxDelay:120,cardMin:1,cardMax:3,emojiMix:true,oppTransfer:true,transferProb:13,rejectProb:20,statusHours:4.5,quoteProb:20,callProb:5,callRejectProb:20,acceptProb:80,keepAlive:false,notify:false,stickerProb:20,emojiProb:20,letterMinH:1,letterMaxH:6,letterDaily:1,letterCardMin:6,letterCardMax:14,momLikeProb:80,momCommentProb:60,momReplyProb:60,momMin:20,momMax:300,momDaily:1,idleMin:10};
-const G={contacts:[],cur:null,cards:[],groups:[{id:'public',name:'公共（未分组）',enabled:true}],cardSeq:1,polls:[],songs:[],listen:{idx:-1,mode:'list'},tts:{region:'cn',url:'',key:'',model:'speech-2.8-hd',voice:'',speed:1},skin:{bm:'',bmc:'',bt:'',btc:'',br:0,fs:0,css:'',tg:'both',notail:false},skins:[],sys:{keepAlive:false,notify:false}};
+const G={contacts:[],cur:null,cards:[],groups:[{id:'public',name:'公共（未分组）',enabled:true}],cardSeq:1,polls:[],songs:[],listen:{idx:-1,mode:'list',cover:''},tts:{region:'cn',url:'',key:'',model:'speech-2.8-hd',voice:'',speed:1},skin:{bm:'',bmc:'',bt:'',btc:'',br:0,fs:0,css:'',tg:'both',notail:false},skins:[],sys:{keepAlive:false,notify:false}};
 const ctOf=id=>G.contacts.find(c=>c.id===id);
 const cur=()=>ctOf(G.cur);
 const S={};
@@ -1837,7 +1845,7 @@ function bgTab(body){
     const np=('Notification' in window)?({granted:'已允许',denied:'已拒绝',default:'未询问'}[Notification.permission]||Notification.permission):'不支持';
     const md=('mediaSession' in navigator)&&navigator.mediaSession.metadata;
     const rows=[
-      ['页面版本','13 · 传信信封版'],
+      ['页面版本','14 · 传信信封版'],
       ['运行环境',standalone?'主屏幕':'浏览器'],
       ['通知权限',np],
       ['Service Worker',swState],
@@ -2844,7 +2852,9 @@ function renderListen(){
   dm.append(v1,h('b','',ct?(ct.profile.myName||'我'):'我'));dt.append(v2,h('b','',ct?ct.profile.name:''));
   const eq=h('div','eq'+(playing?' on':''));for(let k=0;k<5;k++)eq.append(h('i',''));
   duo.append(dm,eq,dt);
-  const disc=h('div','disc'+(playing?' on':''));disc.append(h('i',''));disc.onclick=lsToggle;
+  const cover=G.listen.cover||'';
+  const disc=h('div','disc'+(playing?' on':'')+(cover?' img':''));disc.append(h('i',''));disc.onclick=lsToggle;
+  if(cover)disc.style.backgroundImage='url("'+cover+'")';
   const secEl=h('div','ss lssec',lsTimeText());secEl.id='lsSec';
   top.append(duo,disc,h('div','sn',x?x.title:'还没有选歌'),h('div','ss',lsOn?'正在一起听':'点播放，开始一起听'),secEl);
   const pg=h('div','pg2'),r=document.createElement('input');
@@ -2860,6 +2870,10 @@ function renderListen(){
   const md=h('button','chip',(lsModes.find(k=>k[0]===G.listen.mode)||lsModes[0])[1]);
   md.onclick=()=>{const k=lsModes.findIndex(q=>q[0]===G.listen.mode);G.listen.mode=lsModes[(k+1)%lsModes.length][0];save();renderListen()};
   opt.append(md);
+  const cv=h('button','chip','换唱片');
+  cv.onclick=()=>pickFile(520,.85,d=>{G.listen.cover=d;save();renderListen();toast('唱片背景已更换')});
+  opt.append(cv);
+  if(cover){const rs=h('button','chip','恢复默认');rs.onclick=()=>{G.listen.cover='';save();renderListen()};opt.append(rs)}
   if(lsOn){const en=h('button','chip','结束一起听');en.onclick=lsEnd;opt.append(en)}
   top.append(pg,ctl,opt);box.append(top);
   box.append(h('div','slh','播放列表 · '+G.songs.length+' 首'));
@@ -3223,7 +3237,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
   }));
   tickStatus();checkLetters();checkMoments();
   if(G.sys.keepAlive){toast('点一下屏幕恢复后台保活');document.addEventListener('pointerdown',()=>{startKeep()},{once:true,capture:true})}
-  if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js?v=13').catch(()=>{});
+  if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js?v=14').catch(()=>{});
 })();
 
 /* 双击点赞（IG） */
