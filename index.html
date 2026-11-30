@@ -1295,6 +1295,9 @@ header{display:grid;grid-template-columns:88px 1fr 88px;gap:0;padding:6px 10px 8
 <script>
 (()=>{
 const $=id=>document.getElementById(id);
+/* 存储分区：同一个域名（如 xxx.github.io）下的多个网站共用浏览器存储，所以按网站路径分开，互不串数据 */
+const NS=location.protocol==='file:'?'file':(location.pathname.replace(/index\.html$/,'').replace(/^\/+|\/+$/g,'').replace(/[^\w-]+/g,'_')||'root');
+const DBN='zk4_'+NS,LITE='zk4_lite_'+NS;
 const DEF_CFG={likeProb:25,minDelay:30,maxDelay:120,cardMin:1,cardMax:3,emojiMix:true,oppTransfer:true,transferProb:13,rejectProb:20,statusHours:4.5,quoteProb:20,callProb:5,callRejectProb:20,acceptProb:80,keepAlive:false,notify:false,stickerProb:20,emojiProb:20,letterMinH:1,letterMaxH:6,letterDaily:1,letterCardMin:6,letterCardMax:14,momLikeProb:80,momCommentProb:60,momReplyProb:60,momMin:20,momMax:300,momDaily:1,idleMin:10};
 const G={contacts:[],cur:null,cards:[],groups:[{id:'public',name:'公共（未分组）',enabled:true}],cardSeq:1,polls:[],songs:[],listen:{idx:-1,mode:'list',cover:''},tts:{region:'cn',url:'',key:'',model:'speech-2.8-hd',voice:'',speed:1},skin:{bm:'',bmc:'',bt:'',btc:'',br:0,fs:0,css:'',tg:'both',notail:false},skins:[],sys:{keepAlive:false,notify:false}};
 const ctOf=id=>G.contacts.find(c=>c.id===id);
@@ -1307,12 +1310,12 @@ let booted=false,timer,view='list',modalAt=0,modalSeq=0,quoted=null,editing=null
 
 /* 存储：IndexedDB 为主，小数据另存 localStorage 备份 */
 const kv={db:null,
-  open(){return new Promise(r=>{let d=false;const f=v=>{if(!d){d=true;r(v)}};setTimeout(()=>f(false),2000);try{const q=indexedDB.open('zk4',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>{kv.db=q.result;f(true)};q.onerror=()=>f(false);q.onblocked=()=>f(false)}catch(e){f(false)}})},
+  open(){return new Promise(r=>{let d=false;const f=v=>{if(!d){d=true;r(v)}};setTimeout(()=>f(false),2000);try{const q=indexedDB.open(DBN,1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>{kv.db=q.result;f(true)};q.onerror=()=>f(false);q.onblocked=()=>f(false)}catch(e){f(false)}})},
   get(k){return new Promise(r=>{if(!kv.db)return r(null);try{const q=kv.db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result==null?null:q.result);q.onerror=()=>r(null)}catch(e){r(null)}})},
   set(k,v){return new Promise(r=>{if(!kv.db)return r(false);try{const t=kv.db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>r(true);t.onerror=t.onabort=()=>r(false)}catch(e){r(false)}})},
   del(k){return new Promise(r=>{if(!kv.db)return r(false);try{const t=kv.db.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=()=>r(true);t.onerror=t.onabort=()=>r(false)}catch(e){r(false)}})}
 };
-function flush(){clearTimeout(timer);if(!booted)return;try{localStorage.setItem('zk4_lite',JSON.stringify({contacts:G.contacts.map(c=>({id:c.id,profile:{...c.profile,avatar:'',myAvatar:'',bg:'',callBg:'',momCover:''},cfg:c.cfg,sel:c.sel}))}))}catch(e){}kv.set('state',G)}
+function flush(){clearTimeout(timer);if(!booted)return;try{localStorage.setItem(LITE,JSON.stringify({contacts:G.contacts.map(c=>({id:c.id,profile:{...c.profile,avatar:'',myAvatar:'',bg:'',callBg:'',momCover:''},cfg:c.cfg,sel:c.sel}))}))}catch(e){}kv.set('state',G)}
 function save(){clearTimeout(timer);timer=setTimeout(flush,250)}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush()});
 addEventListener('pagehide',flush);
@@ -1845,7 +1848,8 @@ function bgTab(body){
     const np=('Notification' in window)?({granted:'已允许',denied:'已拒绝',default:'未询问'}[Notification.permission]||Notification.permission):'不支持';
     const md=('mediaSession' in navigator)&&navigator.mediaSession.metadata;
     const rows=[
-      ['页面版本','14 · 传信信封版'],
+      ['页面版本','15 · 传信信封版'],
+      ['数据分区',NS],
       ['运行环境',standalone?'主屏幕':'浏览器'],
       ['通知权限',np],
       ['Service Worker',swState],
@@ -3209,7 +3213,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 (async()=>{
   await kv.open();
   const d=await kv.get('state');
-  let lite=null;try{lite=JSON.parse(localStorage.getItem('zk4_lite')||'null')}catch(e){}
+  let lite=null;try{lite=JSON.parse(localStorage.getItem(LITE)||'null')}catch(e){}
   if(d){
     if(Array.isArray(d.cards))G.cards=d.cards;
     if(Array.isArray(d.groups)&&d.groups.length)G.groups=d.groups;
@@ -3237,7 +3241,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
   }));
   tickStatus();checkLetters();checkMoments();
   if(G.sys.keepAlive){toast('点一下屏幕恢复后台保活');document.addEventListener('pointerdown',()=>{startKeep()},{once:true,capture:true})}
-  if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js?v=14').catch(()=>{});
+  if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js?v=15').catch(()=>{});
 })();
 
 /* 双击点赞（IG） */
